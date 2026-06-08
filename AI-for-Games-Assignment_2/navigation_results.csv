@@ -1,0 +1,11 @@
+scenario,representation,algorithm,heuristic,following,expanded_nodes,path_cost,success,time,travel_distance,collisions,max_deviation
+1,grid,dijkstra,euclidean,lookahead,473,1073.8,True,9.62,1184.84,0,60.12
+1,grid,astar,manhattan,lookahead,31,1073.8,True,6.67,1020.88,0,45.55
+1,grid,astar,euclidean,lookahead,220,1073.8,True,9.53,1158.47,0,59.03
+1,grid,astar,weighted,lookahead,88,1111.29,True,6.97,1066.86,1,56.18
+1,grid,astar,risk,lookahead,186,1073.8,True,6.65,1017.16,0,48.26
+1,waypoint,astar,euclidean,lookahead,7,1021.9,True,9.32,1126.78,1,162.25
+3,grid,astar,euclidean,nearest,245,1030.82,False,12.0,1230.03,0,38.59
+3,grid,astar,euclidean,lookahead,245,1030.82,True,9.02,1097.93,0,53.04
+3,grid,astar,euclidean,predictive,245,1030.82,True,9.0,1127.45,0,56.81
+4,grid,astar,euclidean,lookahead,168,959.06,False,12.0,1014.92,0,42.47

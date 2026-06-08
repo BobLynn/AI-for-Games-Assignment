@@ -1,0 +1,8 @@
+scenario,mode,time,path_length,collisions,success
+1,kin_seek,3.25,682.5,0,True
+1,kin_arrive,4.03,682.4,0,True
+2,arrive,5.12,850.3,3,True
+2,combined,9.03,993.3,0,True
+3,pursue,4.68,752.5,1,True
+3,roam_chase,20.00,1893.4,2,False
+4,combined,20.00,210.9,0,False
