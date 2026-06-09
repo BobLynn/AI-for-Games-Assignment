@@ -1,0 +1,8 @@
+case,mode,adaptive,chase_weight,investigate_weight,time,caught,first_detection_time,detections,investigations,state_switches,replans,alertness,final_state
+E1_FSM_baseline,fsm,1,1.0,1.0,22.3,1,19.7,27,25,6,108,0.0,ATTACK
+E1_Utility_baseline,utility,1,1.0,1.0,60.0,0,14.5,390,25,8,193,1.0,CHASE
+E2_Utility_static_alertness,utility,0,1.0,1.0,60.0,0,14.5,390,25,8,193,0.35,CHASE
+E2_Utility_dynamic_alertness,utility,1,1.0,1.0,60.0,0,14.5,390,25,8,193,1.0,CHASE
+E3_Utility_low_chase,utility,1,0.75,1.0,31.4,1,14.5,144,25,7,66,1.0,ATTACK
+E3_Utility_high_chase,utility,1,1.45,1.0,60.0,0,14.5,390,25,8,193,1.0,CHASE
+E3_Utility_high_investigate,utility,1,1.0,1.6,60.0,0,14.5,390,25,8,193,1.0,CHASE
