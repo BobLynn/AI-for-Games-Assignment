@@ -10,16 +10,21 @@ from settings import *
 
 @dataclass
 class NoiseStimulus:
+    """聲音刺激：位置、強度與存在時間，用來模擬腳步聲或丟物品的聲音。"""
+
     position: Vec2
     strength: float
     age: float = 0.0
 
 class StealthDecisionSimulation:
+    """整合玩家、守衛、感知、決策、路徑搜尋與 steering 的主要模擬類別。"""
+
     def __init__(self, decision_mode="fsm", adaptive=True, chase_weight=1.0,
                  investigate_weight=1.0, scripted=True):
         self.width = SCREEN_WIDTH
         self.height = SCREEN_HEIGHT
         self.scripted = scripted
+        # 地圖障礙物會同時影響繪圖、路徑搜尋、視線遮擋與避障。
         self.obstacles = self._make_obstacles()
         self.grid = GridMap(self.width, self.height, self.obstacles)
         self.guard = Agent(Vec2(96, 96), radius=11, max_speed=MAX_SPEED)
@@ -27,6 +32,7 @@ class StealthDecisionSimulation:
         self.patrol_points = [Vec2(96, 96), Vec2(380, 96), Vec2(660, 120), Vec2(700, 470), Vec2(360, 510), Vec2(120, 420)]
         self.patrol_index = 1
         self.goal = self.patrol_points[self.patrol_index].copy()
+        # current_path 是世界座標 waypoint；path_cells 則保留格子座標版本方便除錯/評估。
         self.current_path = []
         self.path_cells = []
         self.algorithm = "astar"
@@ -45,6 +51,7 @@ class StealthDecisionSimulation:
         self.first_detection_time = None
         self.mode_name = decision_mode
         if decision_mode == "utility":
+            # Utility 模式可切換 adaptive alertness，也可調整追逐/調查行為權重做實驗。
             self.brain = UtilityDecision(adaptive=adaptive, chase_weight=chase_weight,
                                          investigate_weight=investigate_weight)
         else:
@@ -52,6 +59,7 @@ class StealthDecisionSimulation:
         self._plan_to(self.goal)
 
     def _make_obstacles(self):
+        """建立固定地圖：外框牆加上中間走廊，讓 pathfinding 和視線遮擋有意義。"""
         return [
             RectObstacle(0, 0, SCREEN_WIDTH, 20), RectObstacle(0, SCREEN_HEIGHT-20, SCREEN_WIDTH, 20),
             RectObstacle(0, 0, 20, SCREEN_HEIGHT), RectObstacle(SCREEN_WIDTH-20, 0, 20, SCREEN_HEIGHT),
@@ -62,6 +70,7 @@ class StealthDecisionSimulation:
         ]
 
     def reset(self):
+        """用目前模式重新建立模擬，但保留 Utility 的 adaptive/weight 設定。"""
         mode = self.mode_name
         adaptive = getattr(self.brain, "adaptive", True)
         chase = getattr(self.brain, "chase_weight", 1.0)
@@ -69,6 +78,7 @@ class StealthDecisionSimulation:
         self.__init__(decision_mode=mode, adaptive=adaptive, chase_weight=chase, investigate_weight=inv, scripted=self.scripted)
 
     def _plan_to(self, target):
+        """從守衛目前位置到目標位置規劃路徑，並把格子路徑轉成可行走 waypoint。"""
         start = self.grid.world_to_cell(self.guard.position)
         goal = self.grid.world_to_cell(target)
         cells, info = search(self.grid, start, goal, self.algorithm, self.heuristic)
@@ -78,6 +88,7 @@ class StealthDecisionSimulation:
         return info
 
     def add_noise(self, position, strength=1.0):
+        """新增一個聲音事件；守衛是否聽到會由距離、強度與 age 共同決定。"""
         self.noises.append(NoiseStimulus(position.copy(), strength))
 
     def _script_player(self, dt):
@@ -114,17 +125,21 @@ class StealthDecisionSimulation:
         if dist > VISION_RANGE:
             return False, dist
         if dist < 200.0:
+            # 近距離時簡化成一定看見，讓 demo 中追逐事件穩定發生。
             return True, dist
         forward = Vec2(math.cos(self.guard.orientation), math.sin(self.guard.orientation))
         if self.guard.velocity.length() < 4:
+            # 守衛幾乎靜止時，用目前目標方向當作面向，避免視錐方向停在舊速度上。
             forward = (self.goal - self.guard.position).normalized()
         dot = forward.x * to_player.normalized().x + forward.y * to_player.normalized().y
         angle = math.degrees(math.acos(max(-1.0, min(1.0, dot)))) if dist > 1e-6 else 0
         if angle > VISION_ANGLE_DEG * 0.5:
             return False, dist
+        # 角度與距離都通過後，最後用 line_of_sight 確認中間沒有牆擋住。
         return self.grid.line_of_sight(self.guard.position, self.player.position), dist
 
     def _best_noise(self):
+        """從所有仍有效的聲音中挑出守衛目前聽得最清楚的一個。"""
         best = None
         best_score = 0.0
         for n in self.noises:
@@ -132,6 +147,7 @@ class StealthDecisionSimulation:
                 continue
             dist = self.guard.position.distance_to(n.position)
             if dist <= HEARING_RANGE * n.strength:
+                # 分數會因距離與時間衰減；越近、越新、越大聲的事件越容易被採用。
                 score = n.strength * max(0.0, 1.0 - dist / HEARING_RANGE) * max(0.0, 1.0 - n.age / NOISE_LIFETIME)
                 if score > best_score:
                     best = n
@@ -139,6 +155,7 @@ class StealthDecisionSimulation:
         return best, best_score
 
     def _perceive(self):
+        """把原始世界狀態整理成 Decision 需要的 Perception 物件。"""
         sees, dist = self._can_see_player()
         best_noise, noise_score = self._best_noise()
         if sees:
@@ -147,6 +164,7 @@ class StealthDecisionSimulation:
             if self.first_detection_time is None:
                 self.first_detection_time = self.time
             self.detections += 1
+        # Decision 不直接碰 simulation 內部資料，透過 Perception 降低耦合。
         p = Perception(
             sees_player=sees,
             hears_noise=best_noise is not None,
@@ -161,9 +179,11 @@ class StealthDecisionSimulation:
         return self.guard.position.distance_to(target) <= radius
 
     def _update_goal_from_state(self, state, perception):
+        """依決策狀態更新守衛的移動目標，必要時重新規劃路徑。"""
         old_goal = self.goal.copy()
         if state == PATROL:
             if self._arrived(self.patrol_points[self.patrol_index], 22):
+                # 巡邏到目前巡邏點後，切到下一個巡邏點形成循環路線。
                 self.patrol_index = (self.patrol_index + 1) % len(self.patrol_points)
             self.goal = self.patrol_points[self.patrol_index].copy()
         elif state == INVESTIGATE and perception.noise_position is not None:
@@ -171,6 +191,7 @@ class StealthDecisionSimulation:
             self.last_noise_position = perception.noise_position.copy()
             self.investigations += 1
         elif state == CHASE:
+            # 追逐時目標直接設為玩家目前位置，因此會頻繁 replanning。
             self.goal = self.player.position.copy()
         elif state == ATTACK:
             self.goal = self.guard.position.copy()
@@ -183,6 +204,7 @@ class StealthDecisionSimulation:
             self.goal = self.patrol_points[self.patrol_index].copy()
 
         if self.goal.distance_to(old_goal) > CELL_SIZE * 0.55 or not self.current_path:
+            # 目標變動超過半格才重新規劃，可減少每幀重跑 A* 的成本。
             self._plan_to(self.goal)
 
     def _follow_path(self):
@@ -193,11 +215,13 @@ class StealthDecisionSimulation:
         while self.current_path and self.guard.position.distance_to(self.current_path[0]) < WAYPOINT_RADIUS:
             self.current_path.pop(0)
         target = self.current_path[0] if self.current_path else self.goal
+        # 主要力讓守衛抵達下一個 waypoint，輔助力用來避免靠牆或卡進障礙物。
         path_force = arrive(self.guard, target)
         avoid_force = avoid_rectangles(self.guard, self.obstacles)
         self.guard.acceleration = blend((path_force, 1.0), (avoid_force, 0.65))
 
     def step(self, dt, manual_keys=None):
+        """推進一幀模擬：更新刺激、玩家、感知、決策、守衛目標與物理位置。"""
         self.time += dt
         self.time_since_seen += dt
         for n in self.noises:
@@ -211,6 +235,7 @@ class StealthDecisionSimulation:
 
         perception = self._perceive()
         context = {
+            # context 是 Perception 以外的「任務狀態」，例如是否到達目標或多久沒看到玩家。
             "arrived_at_goal": self._arrived(self.goal, 22),
             "returned_to_patrol": self._arrived(self.patrol_points[self.patrol_index], 28),
             "time_since_seen": self.time_since_seen,
@@ -218,6 +243,7 @@ class StealthDecisionSimulation:
         }
         state = self.brain.update(dt, perception, context)
         if state != self.last_state:
+            # 記錄狀態變化時間，方便之後分析 FSM/Utility 的切換頻率。
             self.state_log.append((self.time, state))
             self.last_state = state
         self._update_goal_from_state(state, perception)
@@ -227,6 +253,7 @@ class StealthDecisionSimulation:
         return state, perception
 
     def metrics(self):
+        """回傳實驗指標，evaluate_decision.py 會把這些資料寫成 CSV。"""
         avg_alert = getattr(self.brain, "alertness", 0.0)
         return {
             "mode": self.mode_name,

@@ -1,14 +1,17 @@
+# 視窗與格線設定：所有座標都用像素，CELL_SIZE 會把世界切成 pathfinding 用的格子。
 SCREEN_WIDTH = 960
 SCREEN_HEIGHT = 640
 CELL_SIZE = 32
 FPS = 60
 
+# Agent 運動參數：速度、加速度與抵達目標時的減速半徑。
 MAX_SPEED = 115.0
 MAX_ACCEL = 260.0
 ARRIVE_RADIUS = 10.0
 SLOW_RADIUS = 80.0
 WAYPOINT_RADIUS = 14.0
 
+# 感知與決策時間參數：控制守衛看得到、聽得到、搜尋多久，以及什麼距離算抓到玩家。
 VISION_RANGE = 240.0
 VISION_ANGLE_DEG = 70.0
 HEARING_RANGE = 180.0
@@ -17,11 +20,13 @@ SEARCH_DURATION = 6.0
 INVESTIGATE_DURATION = 3.0
 NOISE_LIFETIME = 2.5
 
+# Utility AI 的自適應警戒值參數：警戒會隨時間下降，看到/聽到事件時上升。
 ALERT_DECAY = 0.045
 ALERT_SOUND_GAIN = 0.18
 ALERT_VISIBLE_GAIN = 0.38
 ALERT_MAX = 1.0
 
+# Pygame 繪圖顏色。
 BG_COLOR = (24, 27, 31)
 GRID_COLOR = (48, 52, 59)
 WALL_COLOR = (80, 85, 95)
